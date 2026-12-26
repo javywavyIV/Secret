@@ -1,0 +1,25 @@
+name: Build ERLC.exe
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish single-file EXE
+        run: dotnet publish ERLC/ERLC.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ./publish
+
+      - name: Upload ERLC.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: ERLC-FastCapture
+          path: ./publish/ERLC.exe
