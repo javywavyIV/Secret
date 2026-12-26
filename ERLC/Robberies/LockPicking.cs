@@ -5,7 +5,7 @@ public class LockPicking
 {
     private const int StartTime = 1;
     private static Color LineColor = ColorTranslator.FromHtml("#FFC903");
-    
+
     public static void StartProcess()
     {
         Console.WriteLine($"i ~ Starting process in {StartTime}");
@@ -22,21 +22,23 @@ public class LockPicking
             return;
         }
 
-        Console.WriteLine($"i ~ Found Line at {linePosY}, {linePosY}");
+        Console.WriteLine($"i ~ Found Line at {linePosX}, {linePosY}");
+
+        // Capture a single 1x15 vertical strip per frame covering both (linePosY - 4) and (linePosY + 10)
+        using var stripCapture = new FastScreenCapture(1, 15);
 
         for (int rectI = 1; rectI < 7; rectI++)
         {
             int x = linePosX + (barSizeOffset * rectI);
-            //Mouse.SetMousePos(x, linePosY);
+
             while (true)
             {
-                Color color1 = Screen.GetColorAtPixel(x, linePosY + 10);
-                Color color2 = Screen.GetColorAtPixel(x, linePosY - 4);
+                stripCapture.Capture(x, linePosY - 4);
+                var (r2, g2, b2) = stripCapture.GetPixelFast(0, 0);   // linePosY - 4
+                var (r1, g1, b1) = stripCapture.GetPixelFast(0, 14);  // linePosY + 10
 
-                if (
-                    color1.R > 140 & color1.G > 140 & color1.B > 140 &&
-                    color2.R > 140 & color2.G > 140 & color2.B > 140
-                )
+                if (r1 > 140 && g1 > 140 && b1 > 140 &&
+                    r2 > 140 && g2 > 140 && b2 > 140)
                 {
                     Mouse.LeftClick();
                     Mouse.SetMousePos(x, linePosY);

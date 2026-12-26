@@ -26,7 +26,7 @@ class Program
             "\thttps://github.com/IceMinisterq/ERLC-Auto-Rob-Tool",
 
             "\n\t> Last Update: 16/03/24",
-            "\t> Version    : 1.1.1",
+            "\t> Version    : 1.1.1 (Fast Capture)",
             "\t> By Ketami & Liker",
             $"\t> Screen Scale Factor : {Screen.SystemScaleMultiplier}"
         );

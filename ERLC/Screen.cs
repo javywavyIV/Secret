@@ -13,71 +13,79 @@ namespace ERLC
 
         public static int ScreenWidth;
         public static int ScreenHeight;
-        
+
+        private static readonly object _captureLock = new();
+        private static readonly FastScreenCapture _pixelCapture;
+        private static readonly FastScreenCapture _fullScreenCapture;
+        private static FastScreenCapture? _regionCapture;
+
         [DllImport("user32.dll")]
         static extern IntPtr GetDC(IntPtr hwnd);
 
         [DllImport("user32.dll")]
         static extern IntPtr GetDesktopWindow();
-        
+
         [DllImport("user32.dll")]
         static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
-        
+
         [DllImport("gdi32.dll", EntryPoint = "GetDeviceCaps")]
         static extern int GetDeviceCaps(IntPtr hdc, int nIndex);
-        
-        [DllImport("gdi32.dll")]
-        static extern uint GetPixel(IntPtr hdc, int nXPos, int nYPos);
 
         static Screen()
         {
-            IntPtr desktopDc = GetDC(GetDesktopWindow());
+            IntPtr desktopWnd = GetDesktopWindow();
+            IntPtr desktopDc = GetDC(desktopWnd);
+            try
+            {
+                ScreenWidth = GetDeviceCaps(desktopDc, DesktopHorzres);
+                ScreenHeight = GetDeviceCaps(desktopDc, DesktopVertres);
+            }
+            finally
+            {
+                ReleaseDC(desktopWnd, desktopDc);
+            }
 
-            ScreenWidth = GetDeviceCaps(desktopDc, DesktopHorzres);
-            ScreenHeight = GetDeviceCaps(desktopDc, DesktopVertres);
+            _pixelCapture = new FastScreenCapture(1, 1);
+            _fullScreenCapture = new FastScreenCapture(ScreenWidth, ScreenHeight);
         }
-        
-        static public Bitmap TakeScreenshot()
+
+        public static Bitmap TakeScreenshot()
         {
             Bitmap nBitmap = new Bitmap(ScreenWidth, ScreenHeight);
-            Graphics.FromImage(nBitmap).CopyFromScreen(0, 0, 0, 0, nBitmap.Size);
-
+            using Graphics g = Graphics.FromImage(nBitmap);
+            g.CopyFromScreen(0, 0, 0, 0, nBitmap.Size);
             return nBitmap;
         }
 
         public static (int, int) LocateColor(Color color, int tolerance = 0)
         {
-            Bitmap screen = TakeScreenshot();
-            for (int y = 0; y < ScreenHeight; y++)
-            {
-                for (int x = 0; x < ScreenWidth; x++)
-                {
-                    Color pColor = screen.GetPixel(x, y);
-                    if (pColor == color || AreColorsClose(color, pColor, tolerance))
-                        return (x, y);
-                }
-            }
-            
-            return (0, 0);
-        }
-        
-        public static (int, int) FindColorInArea(Color color1, Color color2, int tolerance, int fromX, int toX, int fromY, int toY)
-        {
-            Bitmap screen = TakeScreenshot();
+            byte targetR = color.R;
+            byte targetG = color.G;
+            byte targetB = color.B;
 
-            for (int x = fromX; x < toX; x++)
+            lock (_captureLock)
             {
-                for (int y = fromY; y < toY; y++)
-                {
-                    //Mouse.SetMousePos(x, y);
+                _fullScreenCapture.Capture(0, 0);
+                byte[] buf = _fullScreenCapture.Buffer;
+                int width = _fullScreenCapture.Width;
+                int height = _fullScreenCapture.Height;
 
-                    Color pColor = screen.GetPixel(x, y);
-                    if (
-                        (pColor == color1) ||
-                        (pColor == color2) ||
-                        AreColorsClose(pColor, color1, tolerance) || AreColorsClose(pColor, color2, tolerance)
-                    ) {
-                        return (x, y);
+                for (int y = 0; y < height; y++)
+                {
+                    int rowOffset = y * width * 4;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int idx = rowOffset + (x * 4);
+                        byte b = buf[idx];
+                        byte g = buf[idx + 1];
+                        byte r = buf[idx + 2];
+
+                        if (Math.Abs(r - targetR) <= tolerance &&
+                            Math.Abs(g - targetG) <= tolerance &&
+                            Math.Abs(b - targetB) <= tolerance)
+                        {
+                            return (x, y);
+                        }
                     }
                 }
             }
@@ -85,17 +93,106 @@ namespace ERLC
             return (0, 0);
         }
 
+        public static (int, int) FindColorInArea(Color color1, Color color2, int tolerance, int fromX, int toX, int fromY, int toY)
+        {
+            fromX = Math.Clamp(fromX, 0, ScreenWidth);
+            toX = Math.Clamp(toX, 0, ScreenWidth);
+            fromY = Math.Clamp(fromY, 0, ScreenHeight);
+            toY = Math.Clamp(toY, 0, ScreenHeight);
+
+            int width = toX - fromX;
+            int height = toY - fromY;
+            if (width <= 0 || height <= 0)
+                return (0, 0);
+
+            byte r1 = color1.R, g1 = color1.G, b1 = color1.B;
+            byte r2 = color2.R, g2 = color2.G, b2 = color2.B;
+
+            lock (_captureLock)
+            {
+                if (_regionCapture == null)
+                    _regionCapture = new FastScreenCapture(width, height);
+                else
+                    _regionCapture.EnsureSize(width, height);
+
+                _regionCapture.Capture(fromX, fromY);
+                byte[] buf = _regionCapture.Buffer;
+
+                for (int x = 0; x < width; x++)
+                {
+                    for (int y = 0; y < height; y++)
+                    {
+                        int idx = (y * width + x) * 4;
+                        byte b = buf[idx];
+                        byte g = buf[idx + 1];
+                        byte r = buf[idx + 2];
+
+                        if ((Math.Abs(r - r1) <= tolerance && Math.Abs(g - g1) <= tolerance && Math.Abs(b - b1) <= tolerance) ||
+                            (Math.Abs(r - r2) <= tolerance && Math.Abs(g - g2) <= tolerance && Math.Abs(b - b2) <= tolerance))
+                        {
+                            return (fromX + x, fromY + y);
+                        }
+                    }
+                }
+            }
+
+            return (0, 0);
+        }
+
+        public static Color GetHighestColorInArea(int fromX, int toX, int fromY, int toY)
+        {
+            fromX = Math.Clamp(fromX, 0, ScreenWidth);
+            toX = Math.Clamp(toX, 0, ScreenWidth);
+            fromY = Math.Clamp(fromY, 0, ScreenHeight);
+            toY = Math.Clamp(toY, 0, ScreenHeight);
+
+            int width = toX - fromX;
+            int height = toY - fromY;
+            if (width <= 0 || height <= 0)
+                return Color.Black;
+
+            byte maxR = 0, maxG = 0, maxB = 0;
+
+            lock (_captureLock)
+            {
+                if (_regionCapture == null)
+                    _regionCapture = new FastScreenCapture(width, height);
+                else
+                    _regionCapture.EnsureSize(width, height);
+
+                _regionCapture.Capture(fromX, fromY);
+                byte[] buf = _regionCapture.Buffer;
+
+                for (int x = 0; x < width; x++)
+                {
+                    for (int y = 0; y < height; y++)
+                    {
+                        int idx = (y * width + x) * 4;
+                        byte b = buf[idx];
+                        byte g = buf[idx + 1];
+                        byte r = buf[idx + 2];
+
+                        if (r > maxR && g > maxG && b > maxB)
+                        {
+                            maxR = r;
+                            maxG = g;
+                            maxB = b;
+                        }
+                    }
+                }
+            }
+
+            return Color.FromArgb(255, maxR, maxG, maxB);
+        }
+
         public static Color GetColorAtPixel(int x, int y)
         {
-            IntPtr hdc = GetDC(IntPtr.Zero);
-            uint pixel = GetPixel(hdc, x, y);
-            ReleaseDC(IntPtr.Zero, hdc);
-
-            return Color.FromArgb(255,
-                (int)(pixel & 0xFF),
-                (int)((pixel & 0xFF00) >> 8),
-                (int)((pixel & 0xFF0000) >> 16)
-            );
+            lock (_captureLock)
+            {
+                _pixelCapture.Capture(x, y);
+                var (r, g, b) = _pixelCapture.GetPixelFast(0, 0);
+                return Color.FromArgb(255, r, g, b);
+            }
         }
 
         public static bool AreColorsClose(Color color1, Color color2, int maxDiff)
@@ -104,10 +201,9 @@ namespace ERLC
                    Math.Abs(color1.G - color2.G) <= maxDiff &&
                    Math.Abs(color1.B - color2.B) <= maxDiff;
         }
-        
+
         public static double GetScale()
         {
-            // If any if you reading this find this find a way to make it work with GetDpiForSystem from user32.dll? It wasn't working properly when i tried
             try
             {
                 var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop\WindowMetrics");
@@ -123,7 +219,7 @@ namespace ERLC
                         {
                             scale = (dpi / 96f);
                         }
-                        
+
                         return scale;
                     }
                 }
@@ -135,9 +231,8 @@ namespace ERLC
 
             return 1;
         }
-        
+
         // Default values are set for the Scale & Layout Setting (100%)
         public static double SystemScaleMultiplier = Screen.GetScale();
     }
-    
 }

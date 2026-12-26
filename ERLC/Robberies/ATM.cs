@@ -1,6 +1,4 @@
 using System.Drawing;
-using System.Runtime.CompilerServices;
-using System.Text.Encodings.Web;
 
 #pragma warning disable CA1416
 
@@ -8,38 +6,23 @@ namespace ERLC.Robberies;
 public class ATM
 {
     private const int StartTime = 2;
-    
+
     private static Color BorderColor = ColorTranslator.FromHtml("#1B2A35");
-    
+
     static int borderSizeX = (int)(822 * Screen.SystemScaleMultiplier);
     static int borderSizeY = (int)(548 * Screen.SystemScaleMultiplier);
 
-    private static int centerX =  0, centerY = 0;
-    private static int borderX =  0, borderY = 0;
-    
+    private static int centerX = 0, centerY = 0;
+    private static int borderX = 0, borderY = 0;
+
     private static Color GetColorToFind()
     {
         int fromX = (centerX) + (int)(10 * Screen.SystemScaleMultiplier);
         int toX = fromX + (int)(210 * Screen.SystemScaleMultiplier);
         int fromY = borderY + (int)(80 * Screen.SystemScaleMultiplier);
         int toY = borderY + (int)(100 * Screen.SystemScaleMultiplier);
-    
-        Bitmap screen = Screen.TakeScreenshot();
-        Color highestColor = Color.Black;
 
-        for (int x = fromX; x < toX; x++)
-        {
-            for (int y = fromY; y < toY; y++)
-            {
-                Color pColor = screen.GetPixel(x, y);
-                if (pColor.R > highestColor.R & pColor.G > highestColor.G & pColor.B > highestColor.B)
-                {
-                    highestColor = pColor;
-                }
-            }
-        }
-
-        return highestColor;
+        return Screen.GetHighestColorInArea(fromX, toX, fromY, toY);
     }
 
     public static void StartProcess()
@@ -56,9 +39,9 @@ public class ATM
             Thread.Sleep(1000);
             return;
         }
-        
-        centerX =  borderX + (borderSizeX / 2);
-        centerY =  borderY + (borderSizeY / 2);
+
+        centerX = borderX + (borderSizeX / 2);
+        centerY = borderY + (borderSizeY / 2);
 
         // Dimension of the frame with the codes
         int fromX = borderX + 82;
@@ -66,7 +49,7 @@ public class ATM
 
         int fromY = centerY - 128;
         int toY   = (borderY + borderSizeY) - 73;
-        
+
         while (true)
         {
             try
@@ -94,7 +77,7 @@ public class ATM
                     break;
                 }
 
-                Console.WriteLine($"i ~ Color to to detect : {colorToFind.R},{colorToFind.G},{colorToFind.B}");
+                Console.WriteLine($"i ~ Color to detect : {colorToFind.R},{colorToFind.G},{colorToFind.B}");
                 Mouse.SetMousePos(foundColorPosX, foundColorPosY);
 
                 while (true)
