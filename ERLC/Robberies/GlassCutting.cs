@@ -9,11 +9,15 @@ public class GlassCutting
     private static Color SquareColor0 = Color.FromArgb(255, 255, 0, 0);
 
     private static int OFFSET = (int)Math.Floor(23 * Screen.SystemScaleMultiplier);
-    private static int SEARCH_OFFSET = (int)Math.Floor(15 * Screen.SystemScaleMultiplier);
+    private static int BASE_SEARCH_OFFSET = (int)Math.Floor(15 * Screen.SystemScaleMultiplier);
 
     public static void StartProcess()
     {
-        Console.WriteLine($"i ~ Starting process in {StartTime}");
+        int pingMs = PingTracker.RefreshPing();
+        // Expand local tracking radius slightly on higher ping so laggy jumps stay inside the search box
+        int searchOffset = BASE_SEARCH_OFFSET + Math.Clamp(pingMs / 15, 0, 20);
+
+        Console.WriteLine($"i ~ Starting process in {StartTime} (Ping: {PingTracker.StatusText}, Search Radius: {searchOffset}px)");
         Roblox.FocusRoblox();
 
         Thread.Sleep(StartTime * 1000);
@@ -41,8 +45,8 @@ public class GlassCutting
                 (x, y) = Screen.FindColorInArea(
                     SquareColor, SquareColor0,
                     10,
-                    oldX - SEARCH_OFFSET, oldX + SEARCH_OFFSET,
-                    oldY - SEARCH_OFFSET, oldY + SEARCH_OFFSET
+                    oldX - searchOffset, oldX + searchOffset,
+                    oldY - searchOffset, oldY + searchOffset
                 );
             }
             else

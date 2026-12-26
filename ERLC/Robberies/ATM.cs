@@ -27,7 +27,10 @@ public class ATM
 
     public static void StartProcess()
     {
-        Console.WriteLine($"i ~ Starting process in {StartTime}");
+        int pingMs = PingTracker.RefreshPing();
+        int switchDelay = 500 + Math.Clamp(pingMs, 0, 300);
+
+        Console.WriteLine($"i ~ Starting process in {StartTime} (Ping: {PingTracker.StatusText}, Switch Delay: {switchDelay}ms)");
         Roblox.FocusRoblox();
 
         Thread.Sleep(StartTime * 1000);
@@ -92,8 +95,8 @@ public class ATM
                     }
                 }
 
-                Console.WriteLine("i ~ Switching to the new Color in 0.5 seconds...");
-                Thread.Sleep(500);
+                Console.WriteLine($"i ~ Switching to the new Color in {switchDelay}ms...");
+                Thread.Sleep(switchDelay);
             }
             catch (ArgumentOutOfRangeException Ex)
             {

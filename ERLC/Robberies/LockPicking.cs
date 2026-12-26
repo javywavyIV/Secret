@@ -8,7 +8,10 @@ public class LockPicking
 
     public static void StartProcess()
     {
-        Console.WriteLine($"i ~ Starting process in {StartTime}");
+        int pingMs = PingTracker.RefreshPing();
+        int postClickDelay = 110 + Math.Clamp(pingMs, 0, 250);
+
+        Console.WriteLine($"i ~ Starting process in {StartTime} (Ping: {PingTracker.StatusText}, Delay: {postClickDelay}ms)");
         Roblox.FocusRoblox();
 
         Thread.Sleep(StartTime * 1000);
@@ -44,7 +47,7 @@ public class LockPicking
                     Mouse.SetMousePos(x, linePosY);
                     Console.WriteLine("Switching to next bar");
 
-                    Thread.Sleep(110);
+                    Thread.Sleep(postClickDelay);
                     break;
                 }
             }

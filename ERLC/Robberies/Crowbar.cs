@@ -5,12 +5,15 @@ public class Crowbar
 {
     private const int StartTime = 1;
     private static Color GreenLineColor = ColorTranslator.FromHtml("#88D415");
-    
+
     public static void StartProcess()
     {
-        Console.WriteLine($"i ~ Starting process in {StartTime}");
+        int pingMs = PingTracker.RefreshPing();
+        int postClickDelay = 150 + Math.Clamp(pingMs, 0, 250);
+
+        Console.WriteLine($"i ~ Starting process in {StartTime} (Ping: {PingTracker.StatusText}, Delay: {postClickDelay}ms)");
         Roblox.FocusRoblox();
-        
+
         Thread.Sleep(StartTime * 1000);
 
         while (true)
@@ -24,7 +27,7 @@ public class Crowbar
 
             Color oldColor = Screen.GetColorAtPixel(greenLineX + 7, greenLineY);
             int xOffset = greenLineX + 7;
-            
+
             Mouse.SetMousePos(xOffset, greenLineY);
 
             while (true)
@@ -36,14 +39,12 @@ public class Crowbar
                     Mouse.LeftClick();
                     Console.WriteLine("i ~ Clicked...");
 
-                    Thread.Sleep(150);
+                    Thread.Sleep(postClickDelay);
                     break;
                 }
-
-                //Console.WriteLine($"{CurrPixel} | {CurrentLineColor}");
             }
         }
-        
+
         Console.WriteLine("i ~ Robbing Finished!");
     }
 }
